@@ -1,0 +1,521 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Minha Rede Social de Amigas</title>
+    <!-- Carrega Tailwind CSS para estilização rápida e moderna -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Configuração de Fonte -->
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@100..900&display=swap');
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f7f7f9;
+        }
+        /* Estilos personalizados para o feed */
+        .activity-card {
+            transition: transform 0.3s ease, box-shadow 0.3s ease;
+        }
+        .activity-card:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05);
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+    <!-- Cabeçalho (Header) -->
+    <header class="bg-indigo-600 shadow-lg text-white p-4">
+        <div class="container mx-auto flex justify-between items-center">
+            <h1 class="text-2xl font-bold">📚 Corridas & Livros 🏃‍♀️</h1>
+            <div id="auth-status" class="flex items-center space-x-4">
+                <p id="user-display" class="hidden text-sm truncate max-w-40 md:max-w-none"></p>
+                <button id="sign-out-btn" class="hidden bg-red-500 hover:bg-red-600 text-white font-semibold py-1 px-3 rounded-lg shadow-md transition duration-300">Sair</button>
+            </div>
+        </div>
+    </header>
+
+    <main class="container mx-auto flex-grow p-4 md:p-8">
+
+        <!-- Área de Login e Cadastro (Visível antes do login) -->
+        <div id="auth-section" class="max-w-md mx-auto bg-white p-6 rounded-xl shadow-2xl mt-10">
+            <h2 class="text-2xl font-bold text-center text-gray-800 mb-6">Acesse sua Comunidade Secreta</h2>
+            
+            <form id="sign-in-form" class="space-y-4">
+                <input type="email" id="signin-email" placeholder="Email" required class="w-full p-3 border border-gray-300 rounded-lg focus:ring-indigo-500 focus:border-indigo-500">
+                <input type="password" id="signin-password" placeholder="Senha" required class="w-full p-3 border border-gray-300 rounded-lg focus:ring-indigo-500 focus:border-indigo-500">
+                <button type="submit" class="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-3 rounded-lg transition duration-300 shadow-md">Entrar</button>
+            </form>
+
+            <div class="mt-6 text-center">
+                <p class="text-sm text-gray-600">Ainda não tem conta?</p>
+                <button type="button" id="show-signup-btn" class="text-indigo-600 hover:text-indigo-800 font-medium mt-1">Criar uma conta</button>
+            </div>
+            
+            <!-- Formulário de Cadastro (Oculto inicialmente) -->
+            <form id="sign-up-form" class="space-y-4 mt-6 hidden">
+                <h3 class="text-xl font-semibold text-gray-700">Novo Cadastro</h3>
+                <input type="email" id="signup-email" placeholder="Seu Email" required class="w-full p-3 border border-gray-300 rounded-lg focus:ring-indigo-500 focus:border-indigo-500">
+                <input type="password" id="signup-password" placeholder="Crie uma Senha (mín. 6 caracteres)" required class="w-full p-3 border border-gray-300 rounded-lg focus:ring-indigo-500 focus:border-indigo-500">
+                <button type="submit" class="w-full bg-green-500 hover:bg-green-600 text-white font-bold py-3 rounded-lg transition duration-300 shadow-md">Cadastrar</button>
+                <button type="button" id="hide-signup-btn" class="w-full text-sm text-gray-500 mt-2">Voltar ao Login</button>
+            </form>
+
+            <!-- Mensagem de Erro na Inicialização (Oculta inicialmente) -->
+            <p id="firebase-error" class="text-red-500 text-center mt-4 hidden">
+                Erro: Configuração do Firebase inválida. O aplicativo não pode ser iniciado.
+            </p>
+        </div>
+
+        <!-- Área Principal do Aplicativo (Oculta antes do login) -->
+        <div id="app-section" class="hidden">
+            <div class="flex justify-between items-center mb-6 border-b pb-4">
+                <h2 class="text-3xl font-extrabold text-gray-900">Feed de Atividades da Comunidade</h2>
+                <button type="button" id="show-add-modal-btn" class="bg-pink-500 hover:bg-pink-600 text-white font-semibold py-2 px-5 rounded-full shadow-lg transition duration-300 flex items-center">
+                    + Nova Atividade
+                </button>
+            </div>
+
+            <!-- Feed de Atividades (Onde as publicações aparecem) -->
+            <div id="activities-feed" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                <!-- Posts serão injetados aqui via JavaScript -->
+            </div>
+        </div>
+    </main>
+
+    <!-- Modal para Adicionar Atividade (Oculto) -->
+    <div id="add-activity-modal" class="fixed inset-0 bg-gray-900 bg-opacity-75 flex items-center justify-center hidden z-50">
+        <div class="bg-white p-8 rounded-xl shadow-2xl w-full max-w-lg m-4 transform transition-all">
+            <h3 class="text-2xl font-bold mb-6 text-indigo-600 border-b pb-2">Registrar Nova Atividade</h3>
+
+            <form id="add-activity-form" class="space-y-4">
+                <label for="activity-type" class="block text-sm font-medium text-gray-700">Tipo de Atividade</label>
+                <select id="activity-type" required class="w-full p-3 border border-gray-300 rounded-lg focus:ring-pink-500 focus:border-pink-500">
+                    <option value="reading">📚 Leitura (Livro)</option>
+                    <option value="running">🏃‍♀️ Corrida (Maratona)</option>
+                </select>
+
+                <!-- Campos Comuns -->
+                <input type="text" id="activity-title" placeholder="Título do Livro ou Tipo de Treino" required class="w-full p-3 border border-gray-300 rounded-lg focus:ring-pink-500 focus:border-pink-500">
+
+                <!-- Campos Específicos (aparecerão ou não via JS) -->
+                <div id="reading-fields">
+                    <input type="text" id="reading-author" placeholder="Autor(a)" required class="w-full p-3 border border-gray-300 rounded-lg focus:ring-pink-500 focus:border-pink-500">
+                    <select id="reading-rating" required class="w-full p-3 border border-gray-300 rounded-lg focus:ring-pink-500 focus:border-pink-500">
+                        <option value="" disabled selected>Nota (1 a 5 estrelas)</option>
+                        <option value="5">⭐⭐⭐⭐⭐</option>
+                        <option value="4">⭐⭐⭐⭐</option>
+                        <option value="3">⭐⭐⭐</option>
+                        <option value="2">⭐⭐</option>
+                        <option value="1">⭐</option>
+                    </select>
+                </div>
+
+                <div id="running-fields" class="hidden">
+                    <input type="number" id="running-distance" placeholder="Distância (km)" required step="0.1" class="w-full p-3 border border-gray-300 rounded-lg focus:ring-pink-500 focus:border-pink-500">
+                    <input type="text" id="running-time" placeholder="Tempo (ex: 00:45:30)" required pattern="\d{2}:\d{2}:\d{2}" title="Formato: HH:MM:SS" class="w-full p-3 border border-gray-300 rounded-lg focus:ring-pink-500 focus:border-pink-500">
+                </div>
+                
+                <textarea id="activity-notes" placeholder="Seus pensamentos/resenha/como foi o treino" rows="3" class="w-full p-3 border border-gray-300 rounded-lg focus:ring-pink-500 focus:border-pink-500"></textarea>
+
+                <div class="flex justify-end space-x-4 pt-4">
+                    <button type="button" id="hide-add-modal-btn" class="bg-gray-300 hover:bg-gray-400 text-gray-800 font-semibold py-2 px-4 rounded-lg transition duration-300">Cancelar</button>
+                    <button type="submit" class="bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-2 px-4 rounded-lg transition duration-300">Publicar</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Modal de Mensagem de Erro/Sucesso (Personalizado) -->
+    <div id="message-modal" class="fixed inset-0 bg-gray-900 bg-opacity-75 flex items-center justify-center hidden z-50">
+        <div class="bg-white p-6 rounded-xl shadow-2xl w-full max-w-sm m-4">
+            <h4 id="message-modal-title" class="text-xl font-bold mb-4"></h4>
+            <p id="message-modal-content" class="text-gray-700 mb-6"></p>
+            <button type="button" id="close-message-modal-btn" class="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-semibold py-2 rounded-lg">Fechar</button>
+        </div>
+    </div>
+
+    <!-- Scripts do Firebase e Lógica do App -->
+    <script type="module">
+        // Importa os módulos necessários do Firebase
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously, signInWithCustomToken, onAuthStateChanged, createUserWithEmailAndPassword, signInWithEmailAndPassword, signOut } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, collection, addDoc, query, orderBy, onSnapshot, serverTimestamp, setLogLevel } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        // Variáveis Globais (Fornecidas pelo ambiente Canvas)
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'default-app-id';
+        const firebaseConfig = typeof __firebase_config !== 'undefined' ? JSON.parse(__firebase_config) : {};
+        const initialAuthToken = typeof __initial_auth_token !== 'undefined' ? __initial_auth_token : null;
+        
+        // 1. Inicialização do Firebase
+        let app, auth, db;
+        let isFirebaseInitialized = false;
+
+        // Elementos do DOM (Cache para melhor performance)
+        const authSection = document.getElementById('auth-section');
+        const appSection = document.getElementById('app-section');
+        const userDisplay = document.getElementById('user-display');
+        const signOutBtn = document.getElementById('sign-out-btn');
+        const activitiesFeed = document.getElementById('activities-feed');
+        const firebaseError = document.getElementById('firebase-error');
+
+        // Formulários e Modais
+        const signInForm = document.getElementById('sign-in-form');
+        const signUpForm = document.getElementById('sign-up-form');
+        const showSignupBtn = document.getElementById('show-signup-btn');
+        const hideSignupBtn = document.getElementById('hide-signup-btn');
+        const addActivityModal = document.getElementById('add-activity-modal');
+        const showAddModalBtn = document.getElementById('show-add-modal-btn');
+        const hideAddModalBtn = document.getElementById('hide-add-modal-btn');
+        const addActivityForm = document.getElementById('add-activity-form');
+        const activityType = document.getElementById('activity-type');
+        const readingFields = document.getElementById('reading-fields');
+        const runningFields = document.getElementById('running-fields');
+        
+        // Modal de Mensagem
+        const messageModal = document.getElementById('message-modal');
+        const messageModalTitle = document.getElementById('message-modal-title');
+        const messageModalContent = document.getElementById('message-modal-content');
+        const closeMessageModalBtn = document.getElementById('close-message-modal-btn');
+        
+        // Configuração de estado
+        let userId = null;
+        let isAuthReady = false;
+
+        // Caminho OBRIGATÓRIO para a coleção pública de atividades
+        const ACTIVITIES_PATH = `/artifacts/${appId}/public/data/activities`;
+
+        // --- Funções de UI ---
+
+        /** Exibe um modal de mensagem personalizado (substituto para alert) */
+        const showMessageModal = (title, content, isError = false) => {
+            messageModalTitle.textContent = title;
+            messageModalContent.textContent = content;
+            messageModalTitle.className = `text-xl font-bold mb-4 ${isError ? 'text-red-600' : 'text-indigo-600'}`;
+            messageModal.classList.remove('hidden');
+        };
+
+        const hideMessageModal = () => {
+            messageModal.classList.add('hidden');
+        };
+
+        /** Alterna a visualização para a seção principal do aplicativo */
+        const showApp = () => {
+            authSection.classList.add('hidden');
+            appSection.classList.remove('hidden');
+            userDisplay.classList.remove('hidden');
+            signOutBtn.classList.remove('hidden');
+        };
+
+        /** Alterna a visualização para a seção de autenticação */
+        const showAuth = () => {
+            authSection.classList.remove('hidden');
+            appSection.classList.add('hidden');
+            userDisplay.classList.add('hidden');
+            signOutBtn.classList.add('hidden');
+            activitiesFeed.innerHTML = ''; // Limpa o feed ao deslogar
+        };
+
+        /** Mostra/esconde campos de formulário dependendo do tipo de atividade selecionada */
+        const toggleActivityFields = () => {
+            if (activityType.value === 'reading') {
+                readingFields.classList.remove('hidden');
+                runningFields.classList.add('hidden');
+                // Define required para leitura
+                document.getElementById('reading-author').setAttribute('required', 'required');
+                document.getElementById('reading-rating').setAttribute('required', 'required');
+                // Remove required de corrida
+                document.getElementById('running-distance').removeAttribute('required');
+                document.getElementById('running-time').removeAttribute('required');
+
+            } else if (activityType.value === 'running') {
+                runningFields.classList.remove('hidden');
+                readingFields.classList.add('hidden');
+                // Define required para corrida
+                document.getElementById('running-distance').setAttribute('required', 'required');
+                document.getElementById('running-time').setAttribute('required', 'required');
+                // Remove required de leitura
+                document.getElementById('reading-author').removeAttribute('required');
+                document.getElementById('reading-rating').removeAttribute('required');
+            }
+        };
+
+
+        // --- Funções de Autenticação ---
+
+        async function handleSignUp(email, password) {
+            if (!isFirebaseInitialized) return showMessageModal('Erro', 'O serviço está offline.', true);
+            try {
+                await createUserWithEmailAndPassword(auth, email, password);
+                showMessageModal('Sucesso!', 'Conta criada com sucesso! Você está logado(a).');
+            } catch (error) {
+                console.error("Erro ao cadastrar:", error.code, error.message);
+                showMessageModal('Erro no Cadastro', `Não foi possível criar a conta. Código: ${error.code}`, true);
+            }
+        }
+
+        async function handleSignIn(email, password) {
+            if (!isFirebaseInitialized) return showMessageModal('Erro', 'O serviço está offline.', true);
+            try {
+                await signInWithEmailAndPassword(auth, email, password);
+                showMessageModal('Sucesso!', 'Login realizado com sucesso!');
+            } catch (error) {
+                console.error("Erro ao fazer login:", error.code, error.message);
+                showMessageModal('Erro no Login', `Verifique seu email e senha. Código: ${error.code}`, true);
+            }
+        }
+
+        async function handleSignOut() {
+            if (!isFirebaseInitialized) return;
+            try {
+                await signOut(auth);
+            } catch (error) {
+                console.error("Erro ao sair:", error.message);
+                showMessageModal('Erro', 'Não foi possível sair da conta. Tente novamente.', true);
+            }
+        }
+
+        // --- Funções do Firestore (Banco de Dados) ---
+
+        async function saveActivity(data) {
+            if (!userId || !isFirebaseInitialized) {
+                showMessageModal('Erro', 'Usuário não autenticado ou serviço offline.', true);
+                return;
+            }
+
+            try {
+                // Adiciona o UID e o nome de usuário (se disponível) ao post
+                const activityData = {
+                    ...data,
+                    userId: userId,
+                    // Usa a primeira parte do email como nome, ou 'Amiga Secreta'
+                    userName: auth.currentUser?.email ? auth.currentUser.email.split('@')[0] : 'Amiga Secreta', 
+                    createdAt: serverTimestamp() // Marca a hora de criação
+                };
+                
+                await addDoc(collection(db, ACTIVITIES_PATH), activityData);
+                showMessageModal('Sucesso!', 'Atividade publicada no feed!');
+                addActivityForm.reset(); // Limpa o formulário
+                activityType.value = 'reading'; // Reseta o seletor
+                toggleActivityFields(); // Reseta os campos específicos
+                addActivityModal.classList.add('hidden'); // Fecha o modal
+
+            } catch (error) {
+                console.error("Erro ao salvar atividade:", error);
+                showMessageModal('Erro ao Publicar', 'Não foi possível salvar a atividade. Tente novamente.', true);
+            }
+        }
+
+        function loadFeed() {
+            if (!isAuthReady || !isFirebaseInitialized) return;
+
+            // Cria uma query para buscar todas as atividades, ordenadas pela data de criação
+            const activitiesQuery = query(collection(db, ACTIVITIES_PATH), orderBy('createdAt', 'desc'));
+
+            // onSnapshot: Escuta em tempo real por mudanças no banco de dados
+            onSnapshot(activitiesQuery, (snapshot) => {
+                activitiesFeed.innerHTML = ''; // Limpa o feed antes de carregar o novo
+
+                snapshot.forEach((doc) => {
+                    const data = doc.data();
+                    const postElement = createPostElement(data);
+                    activitiesFeed.appendChild(postElement);
+                });
+
+                if (snapshot.empty) {
+                    activitiesFeed.innerHTML = '<p class="text-gray-500 col-span-full text-center p-8">Nenhuma atividade registrada ainda. Seja o primeiro(a) a publicar!</p>';
+                }
+            }, (error) => {
+                console.error("Erro ao carregar o feed em tempo real:", error);
+                activitiesFeed.innerHTML = '<p class="text-red-500 col-span-full text-center p-8">Erro ao carregar o feed. Verifique as regras de segurança do banco de dados.</p>';
+            });
+        }
+
+        // --- Criação do Elemento HTML do Post ---
+
+        function createPostElement(data) {
+            const card = document.createElement('div');
+            card.className = 'activity-card bg-white p-6 rounded-xl shadow-lg border border-gray-100';
+
+            const typeIcon = data.type === 'reading' ? '📚' : '🏃‍♀️';
+            const typeLabel = data.type === 'reading' ? 'Leitura' : 'Corrida';
+            
+            let details = '';
+
+            if (data.type === 'reading') {
+                details = `
+                    <p class="text-sm text-gray-600">
+                        <span class="font-semibold">Autor:</span> ${data.author || 'N/A'}
+                    </p>
+                    <p class="text-sm text-yellow-500 mt-1">${'⭐'.repeat(parseInt(data.rating) || 0)} ${data.rating ? `(${data.rating}/5)` : ''}</p>
+                `;
+            } else if (data.type === 'running') {
+                details = `
+                    <p class="text-sm text-gray-600">
+                        <span class="font-semibold">Distância:</span> ${data.distance} km
+                    </p>
+                    <p class="text-sm text-gray-600">
+                        <span class="font-semibold">Tempo:</span> ${data.time}
+                    </p>
+                `;
+            }
+            
+            // Formata a data de forma segura
+            const date = data.createdAt 
+                ? (data.createdAt.seconds ? new Date(data.createdAt.seconds * 1000).toLocaleString('pt-BR', { dateStyle: 'medium', timeStyle: 'short' }) : 'Carregando...') 
+                : 'Carregando...';
+
+            card.innerHTML = `
+                <div class="flex items-center space-x-3 mb-4 border-b pb-3">
+                    <span class="text-3xl">${typeIcon}</span>
+                    <div>
+                        <h4 class="text-xl font-bold text-gray-900">${data.title}</h4>
+                        <p class="text-xs text-indigo-500 font-medium">${typeLabel}</p>
+                    </div>
+                </div>
+                
+                ${details}
+
+                <p class="mt-3 text-gray-700 italic border-t pt-3">"${data.notes}"</p>
+
+                <div class="mt-4 text-xs text-gray-400">
+                    <span class="font-semibold text-gray-500">Por:</span> ${data.userName || 'Desconhecido'}
+                    <span class="ml-4">em ${date}</span>
+                </div>
+            `;
+            return card;
+        }
+
+
+        // --- Event Listeners ---
+
+        closeMessageModalBtn.addEventListener('click', hideMessageModal);
+        
+        // Autenticação
+        signInForm.addEventListener('submit', (e) => {
+            e.preventDefault();
+            const email = document.getElementById('signin-email').value;
+            const password = document.getElementById('signin-password').value;
+            handleSignIn(email, password);
+        });
+
+        signUpForm.addEventListener('submit', (e) => {
+            e.preventDefault();
+            const email = document.getElementById('signup-email').value;
+            const password = document.getElementById('signup-password').value;
+            handleSignUp(email, password);
+        });
+
+        signOutBtn.addEventListener('click', handleSignOut);
+
+        showSignupBtn.addEventListener('click', () => {
+            signInForm.classList.add('hidden');
+            signUpForm.classList.remove('hidden');
+            showSignupBtn.classList.add('hidden');
+        });
+
+        hideSignupBtn.addEventListener('click', () => {
+            signInForm.classList.remove('hidden');
+            signUpForm.classList.add('hidden');
+            showSignupBtn.classList.remove('hidden');
+        });
+        
+        // Modal de Atividade
+        showAddModalBtn.addEventListener('click', () => {
+            if (!userId) {
+                showMessageModal('Acesso Negado', 'Você precisa estar logado para publicar uma atividade.', true);
+                return;
+            }
+            addActivityModal.classList.remove('hidden');
+            toggleActivityFields(); // Garante que os campos corretos estão visíveis no início
+        });
+
+        hideAddModalBtn.addEventListener('click', () => {
+            addActivityModal.classList.add('hidden');
+        });
+
+        activityType.addEventListener('change', toggleActivityFields);
+        
+        addActivityForm.addEventListener('submit', (e) => {
+            e.preventDefault();
+
+            // Coleta dados comuns
+            const title = document.getElementById('activity-title').value;
+            const notes = document.getElementById('activity-notes').value;
+            const type = activityType.value;
+            let activityData = { title, notes, type };
+
+            // Coleta dados específicos
+            if (type === 'reading') {
+                activityData.author = document.getElementById('reading-author').value;
+                activityData.rating = document.getElementById('reading-rating').value;
+            } else if (type === 'running') {
+                activityData.distance = parseFloat(document.getElementById('running-distance').value);
+                activityData.time = document.getElementById('running-time').value;
+            }
+
+            saveActivity(activityData);
+        });
+        
+        // --- Função de Inicialização Principal ---
+        function initApp() {
+            // Verifica se a configuração básica existe
+            if (Object.keys(firebaseConfig).length === 0) {
+                firebaseError.classList.remove('hidden');
+                console.error("Erro: A configuração do Firebase está vazia.");
+                return;
+            }
+
+            try {
+                app = initializeApp(firebaseConfig);
+                auth = getAuth(app);
+                db = getFirestore(app);
+                setLogLevel('debug'); // Ativa o log de debug para o Firestore
+                isFirebaseInitialized = true;
+                
+                // Observador de Estado de Autenticação (O Coração do App)
+                onAuthStateChanged(auth, async (user) => {
+                    isAuthReady = true;
+
+                    if (user) {
+                        // Usuário logado
+                        userId = user.uid;
+                        // Define o nome de exibição
+                        const displayName = user.email ? user.email.split('@')[0] : 'Amiga Secreta';
+                        userDisplay.textContent = `Olá, ${displayName}! (ID: ${userId})`;
+                        showApp();
+                        loadFeed(); // Começa a ouvir o feed
+                    } else {
+                        // Ninguém logado - Tenta login com token customizado ou anônimo
+                        if (initialAuthToken) {
+                            try {
+                                await signInWithCustomToken(auth, initialAuthToken);
+                            } catch (error) {
+                                console.warn("Erro ao fazer login com custom token. Tentando anônimo.", error);
+                                try {
+                                    await signInAnonymously(auth);
+                                } catch (anonError) {
+                                    console.error("Erro ao fazer login anônimo. Mostrando tela de Auth.", anonError);
+                                    showAuth();
+                                }
+                            }
+                        } else {
+                            // Sem token, mostra a tela de login/cadastro
+                            showAuth();
+                        }
+                    }
+                });
+
+            } catch (error) {
+                firebaseError.classList.remove('hidden');
+                console.error("Erro ao inicializar Firebase:", error);
+            }
+        }
+        
+        // Inicia o aplicativo após o carregamento do DOM
+        initApp();
+
+    </script>
+</body>
+</html>
